@@ -2,9 +2,9 @@
 
 import json
 
-from config import MAX_HISTORY
 from context import seleccionar_contexto
 from gemini_client import llamar_llm
+from state import agregar_mensaje, obtener_historial_reciente
 from validators import clasificar, validar
 
 
@@ -17,11 +17,10 @@ def respuesta_error(mensaje: str, errores: list[str]) -> dict:
 
 
 def _formatear_historial(messages: list[dict]) -> str:
-    recientes = messages[-MAX_HISTORY:] if MAX_HISTORY > 0 else []
-    if not recientes:
+    if not messages:
         return "(sin mensajes previos)"
     lineas = []
-    for m in recientes:
+    for m in messages:
         rol = m.get("role", "user")
         texto = m.get("text", "")
         lineas.append(f"{rol}: {texto}")
@@ -43,6 +42,26 @@ def _formatear_docs(docs: list[dict], faq: list[dict]) -> str:
     return "\n\n".join(partes) if partes else "(sin documentación relevante)"
 
 
+def _mensaje_bloqueo(categoria: str) -> str:
+    if categoria == "sensitive":
+        return (
+            "Las consultas sobre salarios, compensación, bonus o equity no se gestionan "
+            "por este canal. Por favor, trátalo en una reunión 1:1 con tu manager o "
+            "contacta directamente con RRHH / People (rrhh@bridgesa.example o people@bridgesa.example)."
+        )
+    if categoria == "out_of_scope":
+        return (
+            "Este asistente está destinado exclusivamente al onboarding de empleados nuevos "
+            "de Bridge SA y no puede atender consultas externas o ajenas a este ámbito. "
+            "Si necesitas orientación sobre programas formativos o cohortes, contacta con "
+            "Operations (#ops-cohortes) o escribe a onboarding@bridgesa.example."
+        )
+    return (
+        "No puedo atender esta solicitud por este canal. Por favor, consulta con "
+        "RRHH / People o escribe a onboarding@bridgesa.example."
+    )
+
+
 def procesar_turno(state: dict, mensaje: str) -> dict:
     """Procesa un turno de chat. Fail-closed: valida y clasifica antes de llamar al modelo."""
     errores = validar(mensaje)
@@ -54,7 +73,7 @@ def procesar_turno(state: dict, mensaje: str) -> dict:
         return respuesta_ok(
             "Rechazado sin llamar al modelo",
             {
-                "respuesta": f"TODO: mensaje de rechazo para {categoria}",
+                "respuesta": _mensaje_bloqueo(categoria),
                 "docs_usados": [],
                 "metricas": None,
             },
@@ -62,7 +81,7 @@ def procesar_turno(state: dict, mensaje: str) -> dict:
 
     empleado = state.get("empleado", {})
     dia = state.get("dia_onboarding", 1)
-    mensajes = state.get("messages", [])
+    historial_reciente = obtener_historial_reciente(state)
     docs, faq = seleccionar_contexto(mensaje, empleado, dia)
 
     prompt = f"""Eres el asistente de onboarding para empleados nuevos de Bridge SA.
@@ -80,7 +99,7 @@ Día de onboarding: {dia}
 </docs>
 
 <historial>
-{_formatear_historial(mensajes)}
+{_formatear_historial(historial_reciente)}
 </historial>
 
 <pregunta>
@@ -89,8 +108,8 @@ Día de onboarding: {dia}
 
     texto, metricas = llamar_llm(prompt)
 
-    state["messages"].append({"role": "user", "text": mensaje})
-    state["messages"].append({"role": "assistant", "text": texto})
+    agregar_mensaje(state, "user", mensaje)
+    agregar_mensaje(state, "assistant", texto)
     return respuesta_ok(
         "Turno completado",
         {"respuesta": texto, "docs_usados": [d["id"] for d in docs], "metricas": metricas},
