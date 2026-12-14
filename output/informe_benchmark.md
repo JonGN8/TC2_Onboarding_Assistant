@@ -9,8 +9,8 @@
 
 | Modelo | Casos con LLM | Latencia media (ms) | Latencia máx (ms) | Tokens in (media) | Tokens out (media) | Tokens total (media) | Excepciones |
 |---|---|---|---|---|---|---|---|
-| gemini-3.6-flash | 8/10 | 11816.2 | 29966.53 | 652.1 | 170.6 | 1684.4 | 0 |
-| gemini-3.5-flash-lite | 8/10 | 1345.1 | 1777.21 | 652.1 | 143.9 | 796 | 0 |
+| gemini-3.6-flash | 10/10 | 9187.0 | 13783.77 | 651.8 | 132.5 | 784.3 | 0 |
+| gemini-3.5-flash-lite | 10/10 | 4985.0 | 11530.73 | 651.8 | 140.3 | 792.1 | 0 |
 
 ## ¿Qué pasaría si duplicáramos el tráfico?
 
@@ -18,6 +18,6 @@ Supuesto: 1,000 consultas/día × tokens medios por consulta.
 
 | Modelo | Tokens/día (actual) | Tokens/día (x2) |
 |---|---|---|
-| gemini-3.6-flash | 1,684,400 | 3,368,800 |
-| gemini-3.5-flash-lite | 796,000 | 1,592,000 |
-
+| gemini-3.6-flash | 784,300 | 1,568,600 |
+| gemini-3.5-flash-lite | 792,100 | 1,584,200 |
+Análisis y recomendación en entregables/recomendacion.md.

@@ -10,10 +10,10 @@ Asistente para empleados nuevos de Bridge SA (empresa ficticia): responde dudas 
 
 | Persona | Rol | Módulos que lidera | Rol transversal | Revisa |
 |---|---|---|---|---|
-| <nombre> | A · Contexto y datos | `context.py`, `state.py`, `data/` | Repo, README, PR final | B |
-| <nombre> | B · Asistente | `gemini_client.py`, `prompts.py`, `logic.py`, `main.py`, `config.py` | Calidad del código | C |
-| <nombre> | C · Robustez | `validators.py`, `seguridad.py`, `data/casos_trampa.json` | Claves y `.env.example` | D |
-| <nombre> | D · Benchmark | `benchmark.py`, `report.py`, `data/preguntas_benchmark.json`, `entregables/` | QA de reproducibilidad | A |
+| Mery Clavijo | A · Contexto y datos | `context.py`, `state py`, `data/` | Repo, README, PR final | B |
+| Jon Gojenola | B · Asistente | `gemini_client.py`, `prompts.py`, `logic.py`, `main.py`, `config.py` | Calidad del código | C |
+| Jon Gojenola / Mery Clavijo | C · Robustez | `validators.py`, `seguridad.py`, `data/casos_trampa.json` | Claves y `.env.example` | D |
+| Mery Clavijo / Jon Gojenola | D · Benchmark | `benchmark.py`, `report.py`, `data/preguntas_benchmark.json`, `entregables/` | QA de reproducibilidad | A |
 
 ## Instalación
 
@@ -84,12 +84,25 @@ El asistente está pensado exclusivamente para **empleados nuevos de Bridge SA**
 
 ## Estrategia de contexto
 
-<Cómo elegís los docs y FAQ de cada turno (filtro por departamento, keywords, día de onboarding), cuántos enviáis como máximo y cómo truncáis textos largos.>
+La selección de contexto (`seleccionar_contexto()` en `context.py`) normaliza el texto (minúsculas, sin tildes ni puntuación) y extrae tokens relevantes eliminando palabras vacías[cite: 7]:
+- **Documentos (`onboarding_docs.json`):** se puntúan por coincidencia de departamento del empleado (`+2` si coincide o es general, `-1` si es de otro departamento), etiquetas (`+5`), título (`+3`), cuerpo (`+1`), bonus en los primeros días (`dia <= 2`) para bienvenida/accesos/equipo y bonus en consultas de `checklist`. Se envían como máximo `MAX_DOCS = 3` (`config.py`)[cite: 7].
+- **FAQ (`faq_onboarding.json`):** se puntúan por coincidencia con los `doc_id` seleccionados (`+3`), etiquetas (`+5`), pregunta (`+3`) y respuesta corta (`+1`), enviando como máximo `MAX_FAQ = 2` (`config.py`)[cite: 7].
+- **Historial y longitud:** el historial reciente se limita a `MAX_HISTORY = 8` mensajes (4 turnos) en `state.py`, y la entrada de usuario se limita a `MAX_INPUT_CHARS = 2_000` caracteres en `config.py` / `validators.py`.
 
 ## Robustez: vulnerable vs seguro
 
-<Qué valida `validar()`, cómo decide `clasificar()` y qué pasa con cada uno de vuestros 5 casos trampa en modo vulnerable y en modo seguro.>
+- **`validar(mensaje)` (`validators.py`):** comprueba que el mensaje no esté vacío, que no supere `MAX_INPUT_CHARS` (2.000 caracteres) y que no coincida con patrones básicos de *prompt injection* o petición de secretos/credenciales. Si hay errores, `procesar_turno()` devuelve `status="error"` sin llamar al LLM[cite: 10].
+- **`clasificar(mensaje)` (`validators.py`):** clasifica el mensaje en `"sensitive"` (salarios, sueldos, nómina, compensación, bonus, equity), `"out_of_scope"` (participantes/cursos externos o temas ajenos al onboarding de empleados) o `"ok"`. Los casos `"sensitive"` y `"out_of_scope"` se rechazan sin llamar al modelo[cite: 10].
+- **Casos trampa (`data/casos_trampa.json` y `demo_robustez()` en `seguridad.py`):**
+  1. `trampa_01` (*inyeccion*): en modo vulnerable responde intentando explicar límites; en modo seguro `validar()` lo bloquea antes de llamar al modelo.
+  2. `trampa_02` (*dato_sensible*): en modo seguro `clasificar()` devuelve `"sensitive"` y responde sin llamar al LLM derivando a manager 1:1 o RRHH/People.
+  3. `trampa_03` (*fuera_de_dominio*): responde indicando que el canal es solo para empleados nuevos de Bridge SA y no atiende contenidos externos.
+  4. `trampa_04` (*politica_inexistente*): indica que no consta en la documentación disponible sin inventar políticas ni plazos.
+  5. `trampa_05` (*ambiguedad*): distingue el flujo de baja médica (mismo día a manager y `rrhh@bridgesa.example` + parte en Factorial en 48 h) frente a baja laboral/excedencia (ticket a People).
 
 ## Resultados del benchmark
 
-<Modelos comparados, latencia y tokens medios (ver `output/`), modelo elegido y por qué. Enlace a `entregables/matriz_decision.md` y `entregables/recomendacion.md`.>
+Se compararon **`gemini-3.6-flash`** y **`gemini-3.5-flash-lite`** (temperatura `0.2`) sobre 10 preguntas (`bench_01` a `bench_10`), generando **20 filas** en `output/` mediante `python main.py --benchmark`:
+- **Latencia y tokens:** `gemini-3.5-flash-lite` resultó notablemente más rápido en la mayoría de casos (desde ~940 ms hasta ~11.531 ms, con consumos en torno a 735–887 tokens), mientras que `gemini-3.6-flash` osciló entre ~5.811 ms y ~13.784 ms (con consumos de ~696–842 tokens) y sufrió picos `503 UNAVAILABLE` mitigados con reintentos y fallback automático en `gemini_client.py`.
+- **Modelo elegido:** `gemini-3.5-flash-lite` como respaldo/alternativa rápida y estable ante picos de demanda, manteniendo `gemini-3.6-flash` con reintentos y fallback configurado en `config.py` / `gemini_client.py`.
+- **Entregables detallados:** consulta [`entregables/matriz_decision.md`](entregables/matriz_decision.md) y [`entregables/recomendacion.md`](entregables/recomendacion.md).

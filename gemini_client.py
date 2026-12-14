@@ -6,9 +6,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
-from config import BASE_DIR, MODEL, TEMPERATURE
+from config import BASE_DIR, MODEL, MODELS, TEMPERATURE
 
 load_dotenv(BASE_DIR / ".env")
 
@@ -20,14 +20,32 @@ def _crear_cliente() -> genai.Client:
     return genai.Client()
 
 
+def _es_error_temporal(exc: Exception) -> bool:
+    if isinstance(exc, errors.APIError):
+        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        if code in (429, 500, 502, 503, 504):
+            return True
+    msg = str(exc).upper()
+    return any(token in msg for token in ("503", "UNAVAILABLE", "HIGH DEMAND", "429", "RESOURCE_EXHAUSTED"))
+
+
+def _modelos_a_probar(modelo_preferido: str) -> list[str]:
+    candidatos = [modelo_preferido]
+    for m in MODELS:
+        if m and m not in candidatos:
+            candidatos.append(m)
+    return candidatos
+
+
 def llamar_llm(
     prompt: str,
     *,
     model: str = MODEL,
     temperature: float = TEMPERATURE,
     json_mode: bool = False,
+    max_retries_por_modelo: int = 2,
 ) -> tuple[str, dict]:
-    """Llama al modelo y devuelve (texto, metricas)."""
+    """Llama al modelo con reintentos ante 503 y fallback a modelos alternativos de config."""
     client = _crear_cliente()
 
     config_kwargs = {"temperature": temperature}
@@ -36,24 +54,39 @@ def llamar_llm(
 
     config = types.GenerateContentConfig(**config_kwargs)
 
-    inicio = time.perf_counter()
-    response = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=config,
-    )
-    elapsed_ms = round((time.perf_counter() - inicio) * 1000, 2)
+    ultima_exc: Exception | None = None
+    inicio_total = time.perf_counter()
 
-    usage = getattr(response, "usage_metadata", None)
-    metricas = {
-        "elapsed_ms": elapsed_ms,
-        "prompt_tokens": getattr(usage, "prompt_token_count", None),
-        "output_tokens": getattr(usage, "candidates_token_count", None),
-        "total_tokens": getattr(usage, "total_token_count", None),
-    }
+    for candidato in _modelos_a_probar(model):
+        for intento in range(max_retries_por_modelo + 1):
+            try:
+                response = client.models.generate_content(
+                    model=candidato,
+                    contents=prompt,
+                    config=config,
+                )
+                elapsed_ms = round((time.perf_counter() - inicio_total) * 1000, 2)
 
-    texto = response.text or ""
-    if json_mode and not texto.strip():
-        texto = "{}"
+                usage = getattr(response, "usage_metadata", None)
+                metricas = {
+                    "elapsed_ms": elapsed_ms,
+                    "prompt_tokens": getattr(usage, "prompt_token_count", None),
+                    "output_tokens": getattr(usage, "candidates_token_count", None),
+                    "total_tokens": getattr(usage, "total_token_count", None),
+                    "model_used": candidato,
+                }
 
-    return texto, metricas
+                texto = response.text or ""
+                if json_mode and not texto.strip():
+                    texto = "{}"
+
+                return texto, metricas
+            except Exception as exc:
+                ultima_exc = exc
+                if _es_error_temporal(exc) and intento < max_retries_por_modelo:
+                    time.sleep(1.5 * (intento + 1))
+                    continue
+                break
+
+    assert ultima_exc is not None
+    raise ultima_exc
