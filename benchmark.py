@@ -18,7 +18,7 @@ from config import DATA_DIR, MODELS, OUTPUT_DIR, TEMPERATURE
 from context import buscar_empleado
 from state import inicializar_estado
 
-DATASET = DATA_DIR / "plantilla_preguntas_benchmark.json"
+DATASET = DATA_DIR / "preguntas_benchmark.json"
 DIA_ONBOARDING = 1
 PAUSA_S = 4          # pausa entre llamadas para cuidar la cuota por minuto (429)
 REINTENTOS = 2       # reintentos si hay una excepción (429, 503...)
