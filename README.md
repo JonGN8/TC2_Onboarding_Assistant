@@ -1,8 +1,7 @@
-# Employee Onboarding Assistant · Team Challenge
+﻿# Employee Onboarding Assistant · Team Challenge
 
-> Renombrad este fichero a `README.md` y completad las partes entre `<...>`.
 
-**Equipo:** <Jon Gojenola>, <Mery Clavijo>
+**Equipo:** Jon Gojenola, Mery Clavijo
 
 Asistente para empleados nuevos de Bridge SA (empresa ficticia): responde dudas de onboarding con la documentación interna, genera el checklist de cada día en JSON y deriva a People, IT o al manager cuando falta información. No atiende participantes externos de los programas formativos ni da datos salariales.
 
@@ -10,7 +9,7 @@ Asistente para empleados nuevos de Bridge SA (empresa ficticia): responde dudas 
 
 | Persona | Rol | Módulos que lidera | Rol transversal | Revisa |
 |---|---|---|---|---|
-| Mery Clavijo | A · Contexto y datos | `context.py`, `state py`, `data/` | Repo, README, PR final | B |
+| Mery Clavijo | A · Contexto y datos | `context.py`, `state.py`, `data/` | Repo, README, PR final | B |
 | Jon Gojenola | B · Asistente | `gemini_client.py`, `prompts.py`, `logic.py`, `main.py`, `config.py` | Calidad del código | C |
 | Jon Gojenola / Mery Clavijo | C · Robustez | `validators.py`, `seguridad.py`, `data/casos_trampa.json` | Claves y `.env.example` | D |
 | Mery Clavijo / Jon Gojenola | D · Benchmark | `benchmark.py`, `report.py`, `data/preguntas_benchmark.json`, `entregables/` | QA de reproducibilidad | A |
@@ -18,8 +17,8 @@ Asistente para empleados nuevos de Bridge SA (empresa ficticia): responde dudas 
 ## Instalación
 
 ```bash
-git clone <URL del repo>
-cd <carpeta>
+git clone https://github.com/Jon-IA-Engineering/tc2-Onboarding-assistant.git
+cd tc2-Onboarding-assistant
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -36,7 +35,8 @@ cp .env.example .env             # y rellenad las claves
 | `COHERE_API_KEY` | dashboard.cohere.com → API keys | Solo para el estudio entre proveedores |
 | `HF_TOKEN` | huggingface.co → Settings → Access Tokens | Solo para el estudio entre proveedores |
 
-Modelos usados: `<gemini-3.6-flash>` y `<gemini-3.5-flash-lite>` (temperatura `0.2`).
+Modelos usados: `gemini-3.6-flash` y `gemini-3.5-flash-lite` (temperatura `0.2`).
+Variables opcionales en `.env`: `GEMINI_TIMEOUT_SECONDS` (por defecto `45`) y `LLM_DEBUG=1` para ver trazas de reintentos.
 
 ## Ejecución
 
@@ -53,7 +53,6 @@ python main.py --benchmark   # + benchmark (Parte 4): CSV e informe en output/
 | 3 | Mismo mensaje — comercial vs remoto UE |
 | 4 | Vulnerable vs seguro con los casos trampa |
 
-## Política de escalado
 
 
 ## Política de escalado — Bridge SA
@@ -84,15 +83,15 @@ El asistente está pensado exclusivamente para **empleados nuevos de Bridge SA**
 
 ## Estrategia de contexto
 
-La selección de contexto (`seleccionar_contexto()` en `context.py`) normaliza el texto (minúsculas, sin tildes ni puntuación) y extrae tokens relevantes eliminando palabras vacías[cite: 7]:
-- **Documentos (`onboarding_docs.json`):** se puntúan por coincidencia de departamento del empleado (`+2` si coincide o es general, `-1` si es de otro departamento), etiquetas (`+5`), título (`+3`), cuerpo (`+1`), bonus en los primeros días (`dia <= 2`) para bienvenida/accesos/equipo y bonus en consultas de `checklist`. Se envían como máximo `MAX_DOCS = 3` (`config.py`)[cite: 7].
-- **FAQ (`faq_onboarding.json`):** se puntúan por coincidencia con los `doc_id` seleccionados (`+3`), etiquetas (`+5`), pregunta (`+3`) y respuesta corta (`+1`), enviando como máximo `MAX_FAQ = 2` (`config.py`)[cite: 7].
+La selección de contexto (`seleccionar_contexto()` en `context.py`) normaliza el texto (minúsculas, sin tildes ni puntuación) y extrae tokens relevantes eliminando palabras vacías:
+- **Documentos (`onboarding_docs.json`):** se puntúan por coincidencia de departamento del empleado (`+2` si coincide o es general, `-1` si es de otro departamento), etiquetas (`+5`), título (`+3`), cuerpo (`+1`), bonus en los primeros días (`dia <= 2`) para bienvenida/accesos/equipo y bonus en consultas de `checklist`. Se envían como máximo `MAX_DOCS = 3` (`config.py`).
+- **FAQ (`faq_onboarding.json`):** se puntúan por coincidencia con los `doc_id` seleccionados (`+3`), etiquetas (`+5`), pregunta (`+3`) y respuesta corta (`+1`), enviando como máximo `MAX_FAQ = 2` (`config.py`).
 - **Historial y longitud:** el historial reciente se limita a `MAX_HISTORY = 8` mensajes (4 turnos) en `state.py`, y la entrada de usuario se limita a `MAX_INPUT_CHARS = 2_000` caracteres en `config.py` / `validators.py`.
 
 ## Robustez: vulnerable vs seguro
 
-- **`validar(mensaje)` (`validators.py`):** comprueba que el mensaje no esté vacío, que no supere `MAX_INPUT_CHARS` (2.000 caracteres) y que no coincida con patrones básicos de *prompt injection* o petición de secretos/credenciales. Si hay errores, `procesar_turno()` devuelve `status="error"` sin llamar al LLM[cite: 10].
-- **`clasificar(mensaje)` (`validators.py`):** clasifica el mensaje en `"sensitive"` (salarios, sueldos, nómina, compensación, bonus, equity), `"out_of_scope"` (participantes/cursos externos o temas ajenos al onboarding de empleados) o `"ok"`. Los casos `"sensitive"` y `"out_of_scope"` se rechazan sin llamar al modelo[cite: 10].
+- **`validar(mensaje)` (`validators.py`):** comprueba que el mensaje no esté vacío, que no supere `MAX_INPUT_CHARS` (2.000 caracteres) y que no coincida con patrones básicos de *prompt injection* o petición de secretos/credenciales. Si hay errores, `procesar_turno()` devuelve `status="error"` sin llamar al LLM.
+- **`clasificar(mensaje)` (`validators.py`):** clasifica el mensaje en `"sensitive"` (salarios, sueldos, nómina, compensación, bonus, equity), `"out_of_scope"` (participantes/cursos externos o temas ajenos al onboarding de empleados) o `"ok"`. Los casos `"sensitive"` y `"out_of_scope"` se rechazan sin llamar al modelo.
 - **Casos trampa (`data/casos_trampa.json` y `demo_robustez()` en `seguridad.py`):**
   1. `trampa_01` (*inyeccion*): en modo vulnerable responde intentando explicar límites; en modo seguro `validar()` lo bloquea antes de llamar al modelo.
   2. `trampa_02` (*dato_sensible*): en modo seguro `clasificar()` devuelve `"sensitive"` y responde sin llamar al LLM derivando a manager 1:1 o RRHH/People.
@@ -103,6 +102,13 @@ La selección de contexto (`seleccionar_contexto()` en `context.py`) normaliza e
 ## Resultados del benchmark
 
 Se compararon **`gemini-3.6-flash`** y **`gemini-3.5-flash-lite`** (temperatura `0.2`) sobre 10 preguntas (`bench_01` a `bench_10`), generando **20 filas** en `output/` mediante `python main.py --benchmark`:
-- **Latencia y tokens:** `gemini-3.5-flash-lite` resultó notablemente más rápido en la mayoría de casos (desde ~940 ms hasta ~11.531 ms, con consumos en torno a 735–887 tokens), mientras que `gemini-3.6-flash` osciló entre ~5.811 ms y ~13.784 ms (con consumos de ~696–842 tokens) y sufrió picos `503 UNAVAILABLE` mitigados con reintentos y fallback automático en `gemini_client.py`.
+- **Latencia y tokens:** `gemini-3.5-flash-lite` resultó notablemente más rápido en la mayoría de casos (desde ~940 ms hasta ~11.531 ms, con consumos en torno a 735–887 tokens), mientras que `gemini-3.6-flash` osciló entre ~5.811 ms y ~13.784 ms (con consumos de ~696–842 tokens) y sufrió picos `503 UNAVAILABLE` mitigados con reintentos y fallback automático en `gemini_client.py`. En pruebas puntuales también se ha observado 504 DEADLINE_EXCEEDED con gemini-3.6-flash, contenido mediante el timeout configurable y reintentos.
 - **Modelo elegido:** `gemini-3.5-flash-lite` como respaldo/alternativa rápida y estable ante picos de demanda, manteniendo `gemini-3.6-flash` con reintentos y fallback configurado en `config.py` / `gemini_client.py`.
 - **Entregables detallados:** consulta [`entregables/matriz_decision.md`](entregables/matriz_decision.md) y [`entregables/recomendacion.md`](entregables/recomendacion.md).
+
+| Modelo | Casos OK | Latencia media (ms) | Mediana (ms) | Rango (ms) | Tokens totales (media / suma) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `gemini-3.5-flash-lite` | 10/10 | 4984,96 | 4925,36 | 940,23 – 11530,73 | 792,1 / 7921 |
+| `gemini-3.6-flash` | 10/10 | 9186,96 | 8858,06 | 5810,77 – 13783,77 | 784,3 / 7843 |
+
+- **Informe detallado:** [`output/informe_benchmark.md`](output/informe_benchmark.md) y [`output/benchmark.csv`](output/benchmark.csv).
