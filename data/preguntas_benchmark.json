@@ -1,0 +1,62 @@
+[
+  {
+    "id": "bench_01",
+    "empleado_id": "emp_01",
+    "dia": 1,
+    "prompt": "¿A qué canales de Slack tengo que unirme en mi primer día y dónde reporto incidencias de IT?"
+  },
+  {
+    "id": "bench_02",
+    "empleado_id": "emp_01",
+    "dia": 1,
+    "prompt": "¿Qué debo hacer con GitHub y el 2FA antes de clonar repositorios en mi primer día?"
+  },
+  {
+    "id": "bench_03",
+    "empleado_id": "emp_02",
+    "dia": 2,
+    "prompt": "¿Con cuánta antelación debo pedir vacaciones en Factorial y cuántos días laborables corresponden en España?"
+  },
+  {
+    "id": "bench_04",
+    "empleado_id": "emp_02",
+    "dia": 2,
+    "prompt": "¿Puedo trabajar un mes seguido desde otro país de la UE sin avisar a RRHH?"
+  },
+  {
+    "id": "bench_05",
+    "empleado_id": "emp_03",
+    "dia": 2,
+    "prompt": "¿Cómo funciona el modelo híbrido en Madrid y qué días se recomiendan en coworking?"
+  },
+  {
+    "id": "bench_06",
+    "empleado_id": "emp_01",
+    "dia": 3,
+    "prompt": "Si me pongo enfermo hoy, ¿a quién aviso y en qué plazo subo el parte a Factorial?"
+  },
+  {
+    "id": "bench_07",
+    "empleado_id": "emp_02",
+    "dia": 1,
+    "prompt": "Si mi portátil no ha llegado aún, ¿cuánto tarda el envío habitual y a qué correo escribo?"
+  },
+  {
+    "id": "bench_08",
+    "empleado_id": "emp_03",
+    "dia": 4,
+    "prompt": "¿Cuántas videollamadas tengo con mi buddy en las dos primeras semanas y cuándo escalo a onboarding@bridgesa.example?"
+  },
+  {
+    "id": "bench_09",
+    "empleado_id": "emp_01",
+    "dia": 5,
+    "prompt": "¿Qué beneficios generales existen tras el periodo de prueba y dónde consulto las condiciones de mi país?"
+  },
+  {
+    "id": "bench_10",
+    "empleado_id": "emp_02",
+    "dia": 3,
+    "prompt": "Dame un resumen breve de mis prioridades de onboarding en Sales para esta semana sin inventar datos."
+  }
+]
